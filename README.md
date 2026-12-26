@@ -8,14 +8,14 @@ The example is an online shop: the shop writes orders, the warehouse reads them,
 
 | | What goes wrong | What came out |
 | --- | --- | --- |
-| 1 | A server freezes | Kafka puts other brokers in charge after about ten seconds. A client with default settings waits 60 and gives up on some messages, 35 of 6,000 in one run and 10 in the next. If it waits ten seconds at most, every message gets through, and the longest wait is about 11 seconds. |
-| 2 | It wakes up again | For a moment it thinks it's still in charge. With `acks=1`, messages that Kafka had confirmed are gone: 29, 98 and 212 in three runs. With `acks=all`, none. |
-| 3 | Every broker restarts | No message is refused or lost. The longest wait is between 1 and 11 seconds, depending on the run. Where all three copies have to confirm, it's 13 to 15 seconds. |
-| 4 | The certificate runs out | Kubernetes still says that everything is ready, and the warehouse can't connect. The check from outside finds it. With a new certificate, all brokers are back in two minutes. |
+| 1 | A server freezes | Kafka puts other brokers in charge after about ten seconds. A client with default settings waits 60 and gives up on 10 to 119 of 6,000 messages. If it waits ten seconds at most, every message gets through, and the longest wait is 11 to 12 seconds. |
+| 2 | It wakes up again | For a moment it thinks it's still in charge. With `acks=1`, 29 to 212 messages that Kafka had confirmed are gone. With `acks=all`, none. |
+| 3 | Every broker restarts | No message is refused or lost. The longest wait is between half a second and 11 seconds. Where all three copies have to confirm, it's 13 to 16 seconds. |
+| 4 | The certificate runs out | Kubernetes still says that everything is ready, and the warehouse can't connect. The check from outside finds it. With a new certificate, all brokers are back within two minutes. |
 | 5 | A reader tries more than it may | The warehouse can read orders. It can't write to them, read customers, or take another reader's place. |
 | 6 | An old client logs in | The password is right. Kafka 3.9.0 lets it in, Kafka 4 turns it away. |
 
-These numbers come from several runs on a laptop, on 26 December 2026. Yours will differ.
+These numbers come from several runs on 26 December 2026, on a laptop and on [GitHub's servers](https://github.com/olandodeflexy/kafka-on-kubernetes/actions). Yours will differ.
 
 ## Try it
 
