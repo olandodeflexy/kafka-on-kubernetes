@@ -1,0 +1,125 @@
+# Three brokers keep the messages, three controllers decide who leads.
+# Each one gets a server that no other member of its group is on.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: broker
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: lab
+  annotations:
+    strimzi.io/next-node-ids: "[0-2]"
+spec:
+  replicas: 3
+  roles: [broker]
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 2Gi
+        kraftMetadata: shared
+  jvmOptions:
+    -Xms: 384m
+    -Xmx: 384m
+  resources:
+    requests: { cpu: 100m, memory: 768Mi }
+    limits: { memory: 768Mi }
+  template:
+    pod:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  strimzi.io/cluster: lab
+                  strimzi.io/pool-name: broker
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: controller
+  namespace: kafka
+  labels:
+    strimzi.io/cluster: lab
+  annotations:
+    strimzi.io/next-node-ids: "[10-12]"
+spec:
+  replicas: 3
+  roles: [controller]
+  storage:
+    type: jbod
+    volumes:
+      - id: 0
+        type: persistent-claim
+        size: 1Gi
+        kraftMetadata: shared
+  jvmOptions:
+    -Xms: 192m
+    -Xmx: 192m
+  resources:
+    requests: { cpu: 50m, memory: 512Mi }
+    limits: { memory: 512Mi }
+  template:
+    pod:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  strimzi.io/cluster: lab
+                  strimzi.io/pool-name: controller
+---
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: lab
+  namespace: kafka
+spec:
+  kafka:
+    version: 4.4.0
+    metadataVersion: 4.4-IV2
+    listeners:
+      # For programs in the same Kubernetes cluster.
+      - name: inside
+        port: 9093
+        type: internal
+        tls: true
+        authentication:
+          type: scram-sha-512
+      # For clients outside. One name, and a port of its own for each broker,
+      # because a client has to reach every broker and not just the first one.
+      - name: outside
+        port: 9094
+        type: nodeport
+        tls: true
+        authentication:
+          type: scram-sha-512
+        configuration:
+          brokerCertChainAndKey:
+            secretName: outside-certificate
+            certificate: tls.crt
+            key: tls.key
+          bootstrap:
+            nodePort: 31094
+          brokers:
+            - { broker: 0, nodePort: 31095, advertisedHost: kafka.example.test, advertisedPort: 31095 }
+            - { broker: 1, nodePort: 31096, advertisedHost: kafka.example.test, advertisedPort: 31096 }
+            - { broker: 2, nodePort: 31097, advertisedHost: kafka.example.test, advertisedPort: 31097 }
+    # Nobody may do anything that kafka/users.yaml doesn't allow.
+    authorization:
+      type: simple
+    config:
+      auto.create.topics.enable: false
+      default.replication.factor: 3
+      # Three copies, and two of them have to confirm. With three, one broker
+      # that's away would stop all writing. Drills 1 and 3 show it.
+      min.insync.replicas: 2
+      offsets.topic.replication.factor: 3
+      transaction.state.log.replication.factor: 3
+      transaction.state.log.min.isr: 2
+  entityOperator:
+    topicOperator: {}
+    userOperator: {}

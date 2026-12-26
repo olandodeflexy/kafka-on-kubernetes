@@ -1,0 +1,4 @@
+# Follow the files that the scripts read.
+external-sources=true
+source-path=SCRIPTDIR
+source-path=SCRIPTDIR/..

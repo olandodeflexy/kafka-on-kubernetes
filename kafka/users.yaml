@@ -1,0 +1,48 @@
+# The shop writes orders. It can't read anything.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: shop
+  namespace: kafka
+  labels: { strimzi.io/cluster: lab }
+spec:
+  authentication: { type: scram-sha-512 }
+  authorization:
+    type: simple
+    acls:
+      - resource: { type: topic, name: orders, patternType: prefix }
+        operations: [Write, Describe]
+---
+# The warehouse is somewhere else. It may read one topic, with groups of its own.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: warehouse
+  namespace: kafka
+  labels: { strimzi.io/cluster: lab }
+spec:
+  authentication: { type: scram-sha-512 }
+  authorization:
+    type: simple
+    acls:
+      - resource: { type: topic, name: orders, patternType: literal }
+        operations: [Read, Describe]
+      - resource: { type: group, name: warehouse-, patternType: prefix }
+        operations: [Read]
+---
+# The auditor counts what arrived. The drills use it to look for lost messages.
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaUser
+metadata:
+  name: auditor
+  namespace: kafka
+  labels: { strimzi.io/cluster: lab }
+spec:
+  authentication: { type: scram-sha-512 }
+  authorization:
+    type: simple
+    acls:
+      - resource: { type: topic, name: orders, patternType: prefix }
+        operations: [Read, Describe]
+      - resource: { type: group, name: audit-, patternType: prefix }
+        operations: [Read]

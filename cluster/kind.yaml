@@ -1,0 +1,10 @@
+# Four containers that play four servers. The first one runs Kubernetes itself
+# and is the way in for clients outside. The other three get one broker each.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: kafka-lab
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+  - role: worker
